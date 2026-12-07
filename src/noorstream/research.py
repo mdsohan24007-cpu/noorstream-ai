@@ -55,6 +55,9 @@ class Script:
     questions: tuple[QuestionAnswer, ...]
     sources: tuple[Source, ...]
     disagreement_note: str | None = None
+    hook: str = ""
+    intro: str = ""
+    conclusion: str = ""
 
 
 _BENGALI_LETTERS = re.compile(r"[\u0980-\u09FF]")
@@ -73,11 +76,18 @@ def validate_script(script: Script) -> None:
     for field, text in [("title", script.title)]:
         if not text.strip() or not _BENGALI_LETTERS.search(text):
             errors.append(f"{field} must contain Bengali text")
+    for field, text in (("hook", script.hook), ("intro", script.intro), ("conclusion", script.conclusion)):
+        if text and not _BENGALI_LETTERS.search(text):
+            errors.append(f"{field} must contain Bengali text")
     for index, qa in enumerate(script.questions, start=1):
         if not qa.question.strip() or not _BENGALI_LETTERS.search(qa.question):
             errors.append(f"question {index} must contain Bengali text")
+        elif not qa.question.rstrip().endswith(("?", "？")):
+            errors.append(f"question {index} must be a complete question ending in a question mark")
         if not qa.answer.strip() or not _BENGALI_LETTERS.search(qa.answer):
             errors.append(f"answer {index} must contain Bengali text")
+        elif not qa.answer.rstrip().endswith((".", "!", "?", "।", "…")):
+            errors.append(f"answer {index} must be a complete sentence")
         if not qa.claims:
             errors.append(f"question {index} has no source-backed factual claims")
         for claim in qa.claims:

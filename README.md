@@ -1,35 +1,43 @@
 # NoorStream AI
 
-Safety-first Bengali Islamic video-production automation. The project starts from a small repository and is being built in independently testable modules. Islamic accuracy and explicit publishing authorization take precedence over throughput.
+NoorStream AI is a safety-first Bengali Islamic video production system under active development. It is not production-ready. Islamic source fidelity and trusted human review take precedence over automation speed.
 
-## Current implementation
+## Current capabilities
 
-This branch currently contains a Python 3.11+ package with environment configuration, a fail-closed evidence model for exactly five Bengali Q&A pairs, SQLite job/checkpoint storage and content fingerprint duplicate prevention, configurable OpenAI-compatible provider/key failover, FFprobe-based long/Short output validation, a CLI, unit tests, and a GitHub Actions test workflow.
+The Python package includes Quran Foundation and Sunnah.com retrieval adapters, an evidence-limited Bengali script drafter that remains held for review, a trusted-reviewer approval gate, Commons image retrieval with license/provenance manifests and a separate human approval gate, Bengali-first Edge TTS, optional local Bengali word-timed subtitles, FFmpeg audio normalization, a Full HD landscape renderer, vertical Q&A clip generation, thumbnails, Bengali metadata checks, YouTube and Facebook Page upload adapters, and a Dhaka-time scheduler. SQLite stores jobs, stage checkpoints and confirmed publication results. YouTube and Page Reels have separate guarded adapters; platform attempts can be isolated.
 
-This is an **in-progress foundation**, not yet a complete video-production or publishing system. It does not currently generate verified Islamic research, Bengali speech, footage, subtitles, thumbnails, finished videos, or uploads. No authorized YouTube or Facebook account has been connected or tested. Publishing remains disabled by default and must not be enabled until the account owner authorizes it and a controlled test is approved.
+`ProductionPipeline.produce_approved_episode()` is a local media build path for a pre-approved script and license-reviewed Commons images. It enforces narration duration, subtitle agreement, long-video geometry/duration and Short aspect ratio/duration. It does not publish. It requires a pre-downloaded local faster-whisper model and configured TTS. No true full 5–7 minute narration/render or credentialed platform upload acceptance test has been run in this workspace.
+
+## Important limits
+
+A Quran API lookup confirms the requested verse key and translation record; it does not validate a script's religious interpretation. Sunnah lookup retains returned grading labels but does not reconcile scholarly grading disagreement. All generated scripts remain held for scholarly review. Approval depends on protected `APPROVED_SCHOLAR_IDS` configuration; this package has no authenticated reviewer dashboard, so configuring an allowlist alone is not identity verification.
+
+Commons support currently retrieves **images only**. A reviewer must check source/license metadata and subject context and explicitly approve each asset. There is no free stock video provider integration. Edge TTS is an external service; sending narration to it may disclose script text to that provider. The optional subtitle aligner runs locally and requires an already downloaded model directory.
+
+The daily scheduler can plan slots and execute a supplied callable, but no production worker, GitHub Actions schedule, mobile management app, credentials bootstrap, or automatic retry/resume across media stages is configured. YouTube OAuth acquisition is not implemented. Facebook Reels use Meta's three-phase upload flow, but resumable Reels transfer recovery and scheduled Reels are not implemented. Do not turn on publishing until the owner authorizes both platforms, supplies credentials, and approves a controlled test on each platform.
 
 ## Quick start
 
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install -e .
+python -m pip install -e '.[test,voice,asr]'
 noorstream check-config
 python -m unittest discover -s tests -v
 ```
 
-`.env.example` is a reference template only; the current package reads variables from the process environment and does not automatically load `.env` files.
+FFmpeg/FFprobe and a Bengali-capable Noto font are required for media rendering. Download a compatible multilingual faster-whisper model separately and configure its local directory; the subtitle code never downloads it automatically. Check `docs/configuration.md` for external API and reviewer settings. `.env.example` is a variable-name template; the application reads process environment variables and does not load `.env` files automatically.
 
-Use `noorstream validate-script path/to/script.json` to run the evidence gate. The required JSON shape is described in `docs/script-format.md`. Do not treat a `verified: true` flag as proof on its own: a qualified reviewer or a trustworthy verification integration must establish that status and preserve its source records.
+Use `noorstream validate-script path/to/script.json` to apply the five-Q&A evidence structure. `verified: true` is not proof by itself. See [the script data contract](docs/script-format.md), [configuration and security](docs/configuration.md), [implementation status](docs/implementation-status.md), and [API research notes](docs/research-sources.md).
 
 ## Safety defaults
 
-- Publishing is off by default. `PUBLISHING_ENABLED=true` is rejected unless `PUBLISHING_AUTHORIZED=true` is also set. This software guard is not a substitute for the user's explicit authorization or platform OAuth consent.
-- Credentials are read from environment variables at point of use; never add secrets to Git, sample files, issue text, logs, or artifacts.
-- Failed or incomplete citations block script acceptance; hadith sources require an explicit authenticity grading and source locator.
-- Never use YouTube as a footage source. Footage ingestion and license review are not implemented yet.
-- Do not claim a module works end-to-end before its real integration test has passed.
+- Upload adapters require both an explicit feature flag and independent owner authorization; both default to false.
+- Never commit API keys, OAuth tokens, page access tokens or client JSON. Keep them in a secret manager or protected runtime environment.
+- Never ingest YouTube videos as footage. Image manifests preserve source/license/attribution and a checksum.
+- Do not portray illustrative images as real historical documentation. Add a truthful context review note for every approved asset.
+- Do not claim a feature is production-ready until its real integration and acceptance tests pass.
 
 ## Development
 
-See [configuration and security](docs/configuration.md), [script data contract](docs/script-format.md), and [implementation status](docs/implementation-status.md). Tests use Python's standard `unittest`; CI runs them on push and pull requests.
+Work is being done on `feature/noorstream-foundation`; this local branch may not be pushed if GitHub denies write access. CI runs tests only. Automatic publishing and scheduled GitHub Actions execution are not enabled.

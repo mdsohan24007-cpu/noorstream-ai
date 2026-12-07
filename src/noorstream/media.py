@@ -74,3 +74,23 @@ def validate_short(info: MediaInfo, *, min_seconds: float = 1, max_seconds: floa
         errors.append("Short must contain an audio track")
     if errors:
         raise MediaError("; ".join(errors))
+
+
+def audio_duration(path: Path | str, *, ffprobe: str = "ffprobe") -> float:
+    """Return audio/container duration in seconds using FFprobe, without assuming a codec."""
+    media_path = Path(path)
+    if not media_path.is_file():
+        raise MediaError(f"Media file does not exist: {media_path}")
+    binary = shutil.which(ffprobe)
+    if not binary:
+        raise MediaError("ffprobe is required; install FFmpeg and ensure ffprobe is on PATH")
+    result = subprocess.run([binary, "-v", "error", "-show_entries", "format=duration",
+                             "-of", "default=noprint_wrappers=1:nokey=1", str(media_path)],
+                            check=False, capture_output=True, text=True)
+    try:
+        duration = float(result.stdout.strip()) if result.returncode == 0 else 0.0
+    except ValueError:
+        duration = 0.0
+    if duration <= 0:
+        raise MediaError("ffprobe could not determine a positive audio duration")
+    return duration

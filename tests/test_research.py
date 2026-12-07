@@ -19,6 +19,17 @@ class ResearchTests(unittest.TestCase):
         with self.assertRaisesRegex(ResearchError, "exactly five"):
             validate_script(Script(script.id, script.title, script.questions[:4], script.sources))
 
+    def test_rejects_incomplete_question_or_answer(self):
+        script = valid_script()
+        original = script.questions[0]
+        qas = list(script.questions)
+        qas[0] = QuestionAnswer("একটি অসম্পূর্ণ প্রশ্ন", original.answer, original.claims)
+        with self.assertRaisesRegex(ResearchError, "complete question"):
+            validate_script(Script(script.id, script.title, tuple(qas), script.sources))
+        qas[0] = QuestionAnswer(original.question, "অসম্পূর্ণ উত্তর", original.claims)
+        with self.assertRaisesRegex(ResearchError, "complete sentence"):
+            validate_script(Script(script.id, script.title, tuple(qas), script.sources))
+
     def test_rejects_unverified_source(self):
         script = valid_script()
         source = Source("quran-1", SourceKind.QURAN, "কুরআন", "https://example.org/quran", "সূরা ১:১", False)

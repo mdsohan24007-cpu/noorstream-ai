@@ -13,6 +13,9 @@ dependencies = []
 [project.optional-dependencies]
 test = ["pytest>=8.0"]
 youtube = ["google-api-python-client>=2.130", "google-auth-oauthlib>=1.2"]
+facebook = ["requests>=2.31"]
+voice = ["edge-tts>=6.1"]
+asr = ["faster-whisper>=1.0"]
 
 [project.scripts]
 noorstream = "noorstream.cli:main"

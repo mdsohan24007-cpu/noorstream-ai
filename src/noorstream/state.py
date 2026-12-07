@@ -33,6 +33,7 @@ class StateStore:
                     payload_json TEXT NOT NULL,
                     output_json TEXT NOT NULL DEFAULT '{}',
                     error TEXT,
+                    attempts INTEGER NOT NULL DEFAULT 0,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
@@ -43,7 +44,18 @@ class StateStore:
                     details_json TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS publications (
+                    provider TEXT NOT NULL,
+                    dedupe_id TEXT NOT NULL,
+                    remote_id TEXT NOT NULL,
+                    url TEXT,
+                    created_at TEXT NOT NULL,
+                    PRIMARY KEY(provider, dedupe_id)
+                );
             """)
+            columns = {row[1] for row in db.execute("PRAGMA table_info(jobs)")}
+            if "attempts" not in columns:
+                db.execute("ALTER TABLE jobs ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
 
     @staticmethod
     def _now() -> str:
@@ -70,12 +82,34 @@ class StateStore:
         now = self._now()
         output_json = json.dumps(output or {}, ensure_ascii=False)
         with self._connect() as db:
+            current = db.execute("SELECT output_json FROM jobs WHERE job_id=?", (job_id,)).fetchone()
+            if current is None:
+                raise KeyError(f"Unknown job: {job_id}")
+            merged_output = json.loads(current["output_json"])
+            merged_output.update(output or {})
+            output_json = json.dumps(merged_output, ensure_ascii=False)
             cursor = db.execute("UPDATE jobs SET stage=?,status=?,output_json=?,updated_at=? WHERE job_id=?",
                                 (stage, status, output_json, now, job_id))
             if not cursor.rowcount:
                 raise KeyError(f"Unknown job: {job_id}")
             db.execute("INSERT INTO events(job_id,event_type,details_json,created_at) VALUES(?,?,?,?)",
                        (job_id, "checkpoint", json.dumps({"stage": stage, "status": status}, ensure_ascii=False), now))
+
+    def claim_job(self, job_id: str, *, max_attempts: int = 3) -> bool:
+        """Atomically claim a queued/failed job once; return False after retries are exhausted."""
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be positive")
+        now = self._now()
+        with self._connect() as db:
+            cursor = db.execute(
+                "UPDATE jobs SET status='running',stage='production_started',attempts=attempts+1,error=NULL,updated_at=? "
+                "WHERE job_id=? AND status IN ('queued','failed') AND attempts < ?",
+                (now, job_id, max_attempts),
+            )
+            if cursor.rowcount:
+                db.execute("INSERT INTO events(job_id,event_type,details_json,created_at) VALUES(?,?,?,?)",
+                           (job_id, "job_claimed", "{}", now))
+            return cursor.rowcount == 1
 
     def fail(self, job_id: str, stage: str, error: str) -> None:
         """Record sanitized error text; callers must redact provider responses and secrets."""
@@ -100,6 +134,27 @@ class StateStore:
 
     def list_jobs(self, limit: int = 100) -> list[dict[str, Any]]:
         with self._connect() as db:
-            rows = db.execute("SELECT job_id,content_key,kind,status,stage,error,created_at,updated_at "
+            rows = db.execute("SELECT job_id,content_key,kind,status,stage,error,attempts,created_at,updated_at "
                               "FROM jobs ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
         return [dict(row) for row in rows]
+
+    def get(self, provider: str, dedupe_id: str):
+        """Load a previously confirmed platform publication for adapter idempotency."""
+        from .publishing import PublishResult
+        with self._connect() as db:
+            row = db.execute("SELECT remote_id,url FROM publications WHERE provider=? AND dedupe_id=?",
+                             (provider, dedupe_id)).fetchone()
+        return PublishResult(provider, row["remote_id"], row["url"]) if row else None
+
+    def put(self, provider: str, dedupe_id: str, result) -> None:
+        """Persist a successful upload result; refuse conflicting IDs for one dedupe key."""
+        if not provider.strip() or not dedupe_id.strip() or not result.remote_id.strip():
+            raise ValueError("provider, dedupe_id, and remote_id are required")
+        now = self._now()
+        with self._connect() as db:
+            db.execute("INSERT OR IGNORE INTO publications(provider,dedupe_id,remote_id,url,created_at) VALUES(?,?,?,?,?)",
+                       (provider, dedupe_id, result.remote_id, result.url, now))
+            row = db.execute("SELECT remote_id,url FROM publications WHERE provider=? AND dedupe_id=?",
+                             (provider, dedupe_id)).fetchone()
+            if row["remote_id"] != result.remote_id or row["url"] != result.url:
+                raise ValueError("Conflicting publication result for an existing idempotency key")

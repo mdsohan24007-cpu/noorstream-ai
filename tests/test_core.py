@@ -9,6 +9,7 @@ from noorstream.pipeline import DuplicateContentError, ProductionPipeline
 from noorstream.providers import Provider, ProviderError, ProviderManager
 from noorstream.research import Claim, QuestionAnswer, Script, Source, SourceKind
 from noorstream.state import StateStore
+from noorstream.publishing import PublishResult
 
 
 def script():
@@ -42,6 +43,15 @@ class CoreTests(unittest.TestCase):
             item = store.get_job("episode-1")
             self.assertEqual(item["stage"], "research_verified")
             self.assertEqual(item["output"]["research_gate"], "passed")
+
+    def test_published_idempotency_record_persists_and_rejects_conflict(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "state.sqlite3"
+            StateStore(path).put("youtube", "episode-1", PublishResult("youtube", "remote-1", "https://youtube.example/v"))
+            fresh = StateStore(path)
+            self.assertEqual(fresh.get("youtube", "episode-1").remote_id, "remote-1")
+            with self.assertRaisesRegex(ValueError, "Conflicting publication"):
+                fresh.put("youtube", "episode-1", PublishResult("youtube", "remote-2"))
 
     def test_provider_falls_back_to_next_key_and_redacts_secret(self):
         calls = []
