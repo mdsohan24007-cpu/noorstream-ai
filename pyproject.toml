@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "noorstream-ai"
+version = "0.1.0"
+description = "Safety-first Bengali Islamic video production pipeline"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8.0"]
+youtube = ["google-api-python-client>=2.130", "google-auth-oauthlib>=1.2"]
+
+[project.scripts]
+noorstream = "noorstream.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
