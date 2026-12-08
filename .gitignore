@@ -221,3 +221,16 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# NoorStream local runtime state and generated media
+state/
+output/
+media_cache/
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+*.mp4
+*.mov
+*.wav
+*.mp3
+*.srt
