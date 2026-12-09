@@ -14,9 +14,9 @@ The follow-up branch adds `recover-stale`, which moves stale scheduled jobs to `
 
 ## Tests and checks
 
-The latest complete suite passed **75 tests** using `PYTHONPATH=src python3 -m unittest discover -s tests -v`. Python compilation, `git diff --check`, and CLI help smoke tests for `recover-stale` and `requeue-job` also passed.
+The latest complete suite passed **76 tests** using `PYTHONPATH=src python3 -m unittest discover -s tests -v`. Python compilation, `git diff --check`, and CLI help smoke tests for `recover-stale` and `requeue-job` also passed.
 
-A previous synthetic FFmpeg/FFprobe smoke check encoded a short test tone and rendered two-second 1920×1080 and 1080×1920 clips plus a Bengali thumbnail. It checked dimensions, duration, and audio streams. This was not a full episode or voice-quality test.
+An automated FFmpeg/FFprobe integration test created a two-second 1920×1080 landscape video and a 1080×1920 Short from synthetic Bengali captions, a generated tone, and a test image. It checked output dimensions, duration, and audio streams. This is a render-path test, not a five-to-seven-minute episode or voice-quality acceptance test.
 
 ## Not acceptance-tested
 
