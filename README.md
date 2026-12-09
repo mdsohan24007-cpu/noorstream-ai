@@ -40,4 +40,4 @@ Use `noorstream validate-script path/to/script.json` to apply the five-Q&A evide
 
 ## Development
 
-Work is being done on `feature/noorstream-foundation`; this local branch may not be pushed if GitHub denies write access. CI runs tests only. Automatic publishing and scheduled GitHub Actions execution are not enabled.
+The initial implementation was merged to `main` in PR #1. Operational follow-up is on the pushed branch `feature/noorstream-ops-recovery`; [open a pull request](https://github.com/mdsohan24007-cpu/noorstream-ai/pull/new/feature/noorstream-ops-recovery) to review it. CI runs tests only. Automatic publishing and scheduled GitHub Actions execution are not enabled.

@@ -1,40 +1,37 @@
-# Implementation status (2026-12-08)
+# Implementation status (2026-12-09)
 
-This status describes the local `feature/noorstream-foundation` branch only. No remote push has succeeded. The project is **not production-ready** and automatic publishing remains disabled.
+NoorStream AI is **not production-ready**. The initial implementation was merged to `main` in PR #1. The follow-up branch `feature/noorstream-ops-recovery` is pushed at commit `e92adeb` and adds guarded stale-job recovery controls. Automatic publishing remains disabled.
 
-## Implemented locally
+## Implemented
 
-- Python package and CLI, environment validation, fail-closed source/script schema requiring exactly five Bengali Q&A items, job checkpoints and exact-content fingerprint deduplication.
-- Quran Foundation client-credentials retrieval adapter with exact verse-key/translation-resource/language checks. Sunnah.com adapter retrieves an exact collection/number and retains all source-returned grades; ungraded records are blocked.
-- Evidence-limited Bengali script drafting that cites only retrieved sources. Drafts remain held until approval by an allowlisted reviewer ID. This is not a reviewer identity system or a substitute for scholarly interpretation.
-- Wikimedia Commons image search/download limited to Public Domain, CC0, CC BY and CC BY-SA metadata. Attribution/license URLs and checksums are recorded. Every image remains review-pending until a trusted reviewer records license and visual-context approval.
-- Bengali-first Edge TTS adapter, local faster-whisper word-timestamp alignment with Bengali language and script-error gates, FFmpeg audio loudness normalization, landscape renderer, timed Q&A Shorts renderer, thumbnail composition and Bengali metadata validation.
-- A local production method and `build-episode` CLI command that consume a scholar-approved script draft and reviewed Commons image manifests, make narration, validate audio duration, align subtitles, render the long video and Shorts, generate a thumbnail and metadata, and store stage checkpoints. It does not publish. It has not passed a true full-duration end-to-end run.
-- YouTube Data API resumable upload adapter; Facebook Page video and three-phase Reels upload adapters; independent platform attempt helper; disabled-by-default guards; persistent successful-upload idempotency records.
-- Dhaka-time daily slot planning and bounded queue attempts. Scheduling code does not create an unattended worker or cloud schedule.
-- Source research notes for official provider documentation and additional tests for alignment, audio and Reels upload behavior.
+The Python package and CLI validate configuration and exactly five Bengali Q&A items. Script drafting is evidence-limited and held for review. Quran Foundation and Sunnah.com adapters retrieve exact requested records; Quran retrieval checks the verse and translation resource/language, while Hadith retrieval retains returned grades and blocks ungraded records. These checks establish source-record matches, not semantic religious accuracy.
 
-## Tests run and coverage limits
+Script and Wikimedia Commons image review gates are implemented. Commons candidate retrieval is limited to stated permissive licenses and records attribution and checksums. Images need human license and context approval before production use. The media modules include Bengali-first Edge TTS, local faster-whisper subtitle alignment, FFmpeg audio normalization, Full HD landscape rendering, vertical Q&A Shorts, thumbnails, and Bengali metadata checks.
 
-The latest suite completed with **71 tests passing** (`python3 -m unittest discover -s tests -v`). `python3 -m compileall -q src tests`, `git diff --check` and the `build-episode --help` CLI smoke check also passed.
+The local `build-episode` path accepts a reviewed script and reviewed image manifest, validates narration duration and media geometry, generates two Shorts by default, and does not publish. YouTube and Facebook Page/Reels adapters have guards that default off, separate platform attempts, and SQLite records for confirmed uploads. Dhaka-time slot planning and bounded queue attempts exist, but they need an external caller.
 
-Real-media checks used disposable synthetic assets: FFmpeg normalized and encoded a short test tone, and rendered a two-second 1920×1080 landscape clip, a two-second 1080×1920 Short, and a Bengali thumbnail. FFprobe confirmed the two videos' dimensions, duration and audio tracks. These checks verify encoders and stream mapping only; they are not a five-minute render, natural Bengali voice acceptance or Islamic video.
+The follow-up branch adds `recover-stale`, which moves stale scheduled jobs to `blocked`, and `requeue-job`, which requires an explicit manual-review flag and respects the attempt cap. It does not retry stale jobs automatically. See [configuration and commands](configuration.md#stale-worker-jobs).
 
-Not run: Quran Foundation or Sunnah.com with real API credentials; real Bengali male synthesis; faster-whisper on native Bengali narration; a 5–7 minute Full HD episode/Shorts end-to-end build; external license acceptance; YouTube/Facebook credentialed API acceptance; quota/rotation behavior against live services; publishing retry/reconciliation after an ambiguous network result.
+## Tests and checks
 
-## Incomplete or blocked
+The latest complete suite passed **75 tests** using `PYTHONPATH=src python3 -m unittest discover -s tests -v`. Python compilation, `git diff --check`, and CLI help smoke tests for `recover-stale` and `requeue-job` also passed.
 
-- No complete Islamic research workflow for tafsir, historical facts or scholarly-disagreement resolution. API lookup verifies source records, not the theological interpretation or semantic truth of every paraphrase.
-- No legal free **video** footage integration. Commons collection currently handles images only, and each downloaded image requires explicit context/license review before use. Pexels/Pixabay are not implemented.
-- TTS has not been acceptance-tested for naturalness, depth, professional male voice quality, pronunciation or long-form limits; Edge TTS sends text externally.
-- The episode builder depends on allowlisted human review and local ASR assets. No phone dashboard, web UI, metadata review tool, voice model manager, authenticated scholar identity service or automated artifact-retention policy exists.
-- The daily scheduler can enqueue work and invoke an injected callable, but there is no production worker, production job dispatcher, GitHub Actions schedule, unattended runtime or robust retry/resume at each media stage. It is not yet 3–5 successfully rendered episodes/day.
-- YouTube OAuth login/refresh/account onboarding is not implemented. Facebook/Reels resumable transfer recovery, Reel scheduling and live API verification are not implemented. YouTube and Facebook adapters are not authorized and have not been used. Successful-result persistence cannot eliminate the provider-accepted/network-lost-before-save ambiguity.
-- YouTube Shorts/long-form scheduling and YouTube platform quota handling have only code-level adapter coverage; there is no account-specific quota or media-policy verification.
-- CI executes tests only. No workflow publishes or schedules production. No real acceptance video or automated publish workflow exists.
+A previous synthetic FFmpeg/FFprobe smoke check encoded a short test tone and rendered two-second 1920×1080 and 1080×1920 clips plus a Bengali thumbnail. It checked dimensions, duration, and audio streams. This was not a full episode or voice-quality test.
 
-## GitHub write blocker
+## Not acceptance-tested
 
-The repository is cloned and readable. The authenticated GitHub API reported `pull` and `push` permissions, but Git push and branch creation returned HTTP 403 (`Permission denied` / `Resource not accessible by integration`). The development branch and local commits remain in the workspace only; `main` is untouched. Reconnect/reauthorize the GitHub integration for `mdsohan24007-cpu/noorstream-ai` with **Contents: Read and write**; if pull requests are desired, grant **Pull requests: Read and write** as well. Then retry pushing `feature/noorstream-foundation`.
+No live Quran Foundation or Sunnah.com API run with credentials has been completed. No natural Bengali male voice or genuine Bengali ASR run has been completed. In the checked sandbox, Edge TTS and faster-whisper packages and a local ASR model were absent. No Bengali speech was synthesized or sent to an external service.
 
-No publishing credentials were read or used. Automatic publishing remains off. The 71-test suite, compile check, whitespace check, CLI help smoke test and synthetic FFmpeg/FFprobe checks have passed on this local branch.
+No 5–7 minute Full HD episode build, real-speech subtitle inspection, or two-Short end-to-end run has been completed. Commons has not had a live licensing acceptance run, and the system has no free video-footage source. No YouTube or Facebook credentialed upload, account-specific quota or policy test, or live API recovery test has been performed.
+
+## Remaining gaps
+
+Source retrieval does not validate paraphrase meaning, resolve grading differences, or replace qualified scholarly review. The reviewer allowlist checks caller-supplied IDs and does not authenticate people.
+
+There is no production worker, durable dispatcher, phone dashboard, alerting, media-stage resume, or automatic retry/backoff across production stages. Stale jobs can be quarantined and explicitly requeued after inspection, but there is no heartbeat or authenticated operator UI.
+
+YouTube OAuth onboarding and secure token refresh are not implemented. Facebook Reels interrupted-transfer recovery and scheduling are not implemented. If a provider accepts an upload but its response is lost, duplicate-upload risk remains. CI runs tests only; there is no production schedule or automatic publisher. The system has not demonstrated 3–5 completed long videos per day.
+
+## GitHub and publishing state
+
+PR #1 is merged to `main`. The follow-up branch `feature/noorstream-ops-recovery` is pushed and tracks `origin/feature/noorstream-ops-recovery`; it is ready for review. No publishing credentials were read or used. YouTube and Facebook publishing remain disabled, and no video has been published.
