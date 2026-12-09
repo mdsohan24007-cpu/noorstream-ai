@@ -1,6 +1,6 @@
 # Implementation status (2026-12-09)
 
-NoorStream AI is **not production-ready**. The initial implementation was merged to `main` in PR #1. The follow-up branch `feature/noorstream-ops-recovery` is pushed at commit `e92adeb` and adds guarded stale-job recovery controls. Automatic publishing remains disabled.
+NoorStream AI is **not production-ready**. The initial implementation was merged to `main` in PR #1. The pushed follow-up branch `feature/noorstream-ops-recovery` adds guarded stale-job recovery controls and updates the status documentation. Automatic publishing remains disabled.
 
 ## Implemented
 
