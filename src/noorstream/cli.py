@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import argparse
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -45,6 +45,13 @@ def main(argv: list[str] | None = None) -> int:
     status.add_argument("--limit", type=int, default=30)
     plan = sub.add_parser("plan-day", help="enqueue idempotent production slots for one local calendar day")
     plan.add_argument("--date", type=date.fromisoformat)
+    recover = sub.add_parser("recover-stale", help="block stale scheduled jobs; never retries them automatically")
+    recover.add_argument("--kind", choices=("scheduled_long_video",), required=True)
+    recover.add_argument("--older-than-minutes", type=int, required=True)
+    requeue = sub.add_parser("requeue-job", help="make a blocked job retryable after inspecting its artifacts")
+    requeue.add_argument("job_id")
+    requeue.add_argument("--confirm-manual-review", action="store_true", required=True)
+    requeue.add_argument("--max-attempts", type=int, default=3)
     build = sub.add_parser("build-episode", help="build local media for a scholar-approved script; never publishes")
     build.add_argument("script", type=Path)
     build.add_argument("--reviewer-id", required=True)
@@ -74,6 +81,19 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps([{"slot_id": s.slot_id, "local_time": s.local_time,
                                "timezone": s.timezone_name, "scheduled_at_utc": s.scheduled_at_utc}
                               for s in slots], ensure_ascii=False, indent=2))
+        elif args.command == "recover-stale":
+            if args.older_than_minutes < 1:
+                raise ValueError("older-than-minutes must be positive")
+            settings = Settings.from_env()
+            cutoff = datetime.now(timezone.utc) - timedelta(minutes=args.older_than_minutes)
+            job_ids = StateStore(settings.state_db).recover_stale_jobs(cutoff, kind=args.kind)
+            print(json.dumps({"blocked_job_ids": job_ids}, ensure_ascii=False, indent=2))
+        elif args.command == "requeue-job":
+            settings = Settings.from_env()
+            changed = StateStore(settings.state_db).requeue_blocked_job(
+                args.job_id, operator_confirmed=args.confirm_manual_review,
+                max_attempts=args.max_attempts)
+            print(json.dumps({"job_id": args.job_id, "requeued": changed}, ensure_ascii=False))
         elif args.command == "build-episode":
             from .pipeline import ProductionPipeline
             from .scriptwriter import ScriptDraft

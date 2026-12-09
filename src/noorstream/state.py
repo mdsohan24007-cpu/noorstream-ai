@@ -111,6 +111,60 @@ class StateStore:
                            (job_id, "job_claimed", "{}", now))
             return cursor.rowcount == 1
 
+    def recover_stale_jobs(self, before: datetime, *, kind: str) -> list[str]:
+        """Quarantine stale running jobs of one kind; never retry them automatically."""
+        if before.tzinfo is None or before.utcoffset() is None:
+            raise ValueError("before must be timezone-aware")
+        if not kind.strip():
+            raise ValueError("kind is required")
+        cutoff = before.astimezone(timezone.utc).isoformat()
+        now = self._now()
+        recovered: list[str] = []
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            rows = db.execute(
+                "SELECT job_id,stage FROM jobs WHERE status='running' AND kind=? AND updated_at < ? "
+                "ORDER BY updated_at,job_id",
+                (kind, cutoff),
+            ).fetchall()
+            for row in rows:
+                cursor = db.execute(
+                    "UPDATE jobs SET status='blocked',stage='worker_lease_expired',"
+                    "error='Worker lease expired; inspect artifacts before retry',updated_at=? "
+                    "WHERE job_id=? AND status='running' AND kind=? AND updated_at < ?",
+                    (now, row["job_id"], kind, cutoff),
+                )
+                if cursor.rowcount:
+                    recovered.append(row["job_id"])
+                    db.execute(
+                        "INSERT INTO events(job_id,event_type,details_json,created_at) VALUES(?,?,?,?)",
+                        (row["job_id"], "stale_job_quarantined",
+                         json.dumps({"previous_stage": row["stage"], "kind": kind}, ensure_ascii=False), now),
+                    )
+        return recovered
+
+    def requeue_blocked_job(self, job_id: str, *, operator_confirmed: bool,
+                            max_attempts: int = 3) -> bool:
+        """Make a quarantined job retryable only after an explicit artifact review."""
+        if not operator_confirmed:
+            raise ValueError("Manual artifact review confirmation is required before retry")
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be positive")
+        now = self._now()
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            cursor = db.execute(
+                "UPDATE jobs SET status='failed',stage='manual_retry_approved',error=NULL,updated_at=? "
+                "WHERE job_id=? AND status='blocked' AND attempts < ?",
+                (now, job_id, max_attempts),
+            )
+            if cursor.rowcount:
+                db.execute(
+                    "INSERT INTO events(job_id,event_type,details_json,created_at) VALUES(?,?,?,?)",
+                    (job_id, "manual_retry_approved", json.dumps({"attempts_limit": max_attempts}), now),
+                )
+            return cursor.rowcount == 1
+
     def fail(self, job_id: str, stage: str, error: str) -> None:
         """Record sanitized error text; callers must redact provider responses and secrets."""
         now = self._now()

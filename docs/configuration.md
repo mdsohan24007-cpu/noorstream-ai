@@ -61,3 +61,15 @@ Never place API keys, OAuth access/refresh tokens, Page tokens, private client J
 ## GitHub Actions
 
 The checked-in workflow runs tests only. It does not schedule or execute daily production. Do not add publishing permissions or secrets until the owner authorizes a controlled test and required account integrations are implemented.
+
+## Stale worker jobs
+
+`recover-stale` moves old `running` scheduled jobs to `blocked` and records a sanitized event. It never retries automatically because a crashed worker may have left partial artifacts. Inspect the job and its artifacts before allowing another attempt:
+
+```bash
+noorstream recover-stale --kind scheduled_long_video --older-than-minutes 120
+noorstream status
+noorstream requeue-job <job-id> --confirm-manual-review --max-attempts 3
+```
+
+This is a local CLI confirmation, not an authenticated operator interface, heartbeat, or resumable media-stage worker.
